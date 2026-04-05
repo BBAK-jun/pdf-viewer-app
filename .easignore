@@ -1,0 +1,4 @@
+.omx/
+src-tauri/
+dist/
+web-build/

@@ -1,50 +1,56 @@
-import type { CSSProperties } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useMemo } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { Document, Page, pdfjs } from 'react-pdf';
 
 import type { ViewerDocument } from '../types';
 
 type PdfViewerProps = {
   document: ViewerDocument;
+  page: number;
+  viewportWidth?: number;
   onDocumentError: (message: string) => void;
   onDocumentReady: (result: { pageCount?: number }) => void;
   onPageChange: (currentPage: number, pageCount: number) => void;
 };
 
-const frameStyle: CSSProperties = {
-  flex: 1,
-  width: '100%',
-  height: '100%',
-  border: 'none',
-  backgroundColor: '#c8cedb',
-};
+pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
 
-const linkStyle: CSSProperties = {
-  color: '#1533ff',
-  fontWeight: 700,
-  textDecoration: 'none',
-};
+export function PdfViewer({
+  document,
+  page,
+  viewportWidth,
+  onDocumentError,
+  onDocumentReady,
+}: PdfViewerProps) {
+  const file = useMemo(() => document.webFile ?? document.uri, [document.uri, document.webFile]);
+  const pageWidth = Math.max(240, Math.floor((viewportWidth ?? 800) - 40));
 
-export function PdfViewer({ document, onDocumentError, onDocumentReady }: PdfViewerProps) {
   return (
     <View style={styles.container}>
-      <iframe
-        key={document.uri}
-        onError={() => {
-          onDocumentError('브라우저에서 PDF를 불러오지 못했습니다.');
+      <Document
+        file={file}
+        loading={<ActivityIndicator color="#111827" size="large" />}
+        onLoadError={(error) => {
+          onDocumentError(error.message);
         }}
-        onLoad={() => {
-          onDocumentReady({});
+        onLoadSuccess={(pdf) => {
+          onDocumentReady({ pageCount: pdf.numPages });
         }}
-        src={document.uri}
-        style={frameStyle}
-        title={document.title}
-      />
-      <View style={styles.footer}>
-        <Text style={styles.footerText}>웹/데스크톱은 브라우저 엔진으로 렌더링합니다.</Text>
-        <a href={document.uri} rel="noreferrer" style={linkStyle} target="_blank">
-          새 탭으로 열기
-        </a>
-      </View>
+      >
+        <View style={styles.pageContainer}>
+          <Page
+            key={`${document.uri}:${page}`}
+            loading={<ActivityIndicator color="#111827" size="large" />}
+            onLoadError={(error) => {
+              onDocumentError(error.message);
+            }}
+            pageNumber={page}
+            renderAnnotationLayer={false}
+            renderTextLayer={false}
+            width={pageWidth}
+          />
+        </View>
+      </Document>
     </View>
   );
 }
@@ -52,19 +58,12 @@ export function PdfViewer({ document, onDocumentError, onDocumentReady }: PdfVie
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#c8cedb',
+    backgroundColor: '#f3f4f6',
   },
-  footer: {
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#f4ecdf',
-    flexDirection: 'row',
+  pageContainer: {
+    flex: 1,
     alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  footerText: {
-    color: '#4f5668',
-    fontSize: 12,
-    fontWeight: '600',
+    justifyContent: 'center',
+    padding: 20,
   },
 });
